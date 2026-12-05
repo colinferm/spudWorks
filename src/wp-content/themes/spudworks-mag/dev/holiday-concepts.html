@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en" data-santa="a" data-snow="a" data-front="on" data-drift="a" data-party="a" data-fw="a" data-fwlayer="front" data-nyfoot="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holiday theme concepts &mdash; spudWorks Magazine</title>
+
+<!-- The real compiled theme stylesheet, so cards, grid, footer and hazard
+     stripe are the shipping ones. Only the holiday layer below is new. -->
+<link rel="stylesheet" href="../css/spudworks-mag.css">
+
+<style>
+/* =========================================================================
+   Holiday themes - concept sketches.
+
+   SHIPPED in css/_holiday.scss (v1.19.0) with these picks: Christmas = hats
+   A (floppy) + C (droop) alternating, snow B, footer B without icicles;
+   New Year's = hats A (stripe) + B (polka) alternating at ~38deg, fireworks
+   B in front, confetti footer (header confetti moved under the rule).
+   Hats appear on roughly every 2-3 cards rather than every card.
+
+   DEV ONLY. Nothing here is part of the theme yet; once variants are chosen
+   they get promoted into css/_holiday.scss, keyed on a single body class:
+
+     body.holiday-christmas   Santa hats, snow, footer drift
+     body.holiday-newyear     party hats, fireworks, footer confetti
+
+   Everything visual is pure CSS. The script at the bottom only (a) flips the
+   preview toolbar's data-* attributes on <html>, (b) paints placeholder card
+   images, and (c) writes the firework box-shadow keyframes - in the shipped
+   theme that last part becomes a Sass @function loop, same output.
+
+   Paint-layer budget (no new markup anywhere):
+     .card::after            the hat (.card::before is the overlay scrim)
+     body::before            background animation, behind content (z -1)
+     body::after             sparse "in front" layer, pointer-events: none
+     .site-main::before/after  extra firework bursts (New Year's only)
+     .site-footer .hazard-rule::before/after   drift / confetti on the stripe
+     .site-footer__col .widget-title::before/after   caps on footer headers
+   ========================================================================= */
+
+/* --- Concept-page chrome (toolbar) -------------------------------------- */
+.hx-bar {
+	position: fixed; left: 12px; bottom: 12px; z-index: 1000;
+	width: 300px; max-height: calc(100vh - 24px); overflow: auto;
+	background: rgba(14, 15, 18, 0.94); border: 1px solid #f4c20d;
+	font: 13px/1.4 'Space Grotesk', system-ui, sans-serif; color: #e9e5db;
+	padding: 10px 12px; border-radius: 4px;
+	box-shadow: 0 8px 30px rgba(0,0,0,.6);
+}
+.hx-bar.is-collapsed .hx-body { display: none; }
+.hx-bar h3 { font: 700 12px/1 'Space Grotesk', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #f4c20d; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+.hx-bar h3 button { background: none; border: 0; color: #a7a59d; cursor: pointer; font: inherit; }
+.hx-group { margin-top: 10px; }
+.hx-group[hidden] { display: none; }
+.hx-group > span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #a7a59d; margin-bottom: 4px; }
+.hx-group button {
+	background: #16181d; color: #e9e5db; border: 1px solid #25282f;
+	padding: 4px 8px; margin: 0 4px 4px 0; cursor: pointer; font: inherit; border-radius: 2px;
+}
+.hx-group button[aria-pressed="true"] { background: #f4c20d; color: #0a0a0a; border-color: #f4c20d; }
+.hx-group small { display: block; color: #a7a59d; font-size: 11px; margin-top: 2px; }
+
+/* Placeholder "photos" are generated SVGs; keep them filling the media box. */
+.card__media img { display: block; }
+
+/* =========================================================================
+   SHARED - both holidays
+   ========================================================================= */
+
+/* Let the hat poke out past the card edge. .card__media keeps its own
+   overflow: hidden so the hover zoom is still contained; the scrim and media
+   inherit the radius the card would otherwise have clipped them to. */
+.holiday-christmas .card,
+.holiday-newyear .card {
+	overflow: visible;
+}
+.holiday-christmas .card::before,
+.holiday-newyear .card::before,
+.holiday-christmas .card__media,
+.holiday-newyear .card__media {
+	border-radius: inherit;
+}
+.holiday-christmas .card--under .card__media,
+.holiday-newyear .card--under .card__media {
+	border-radius: 3px 3px 0 0;
+}
+
+/* The hat itself. Every variant only sets the custom properties + image;
+   geometry lives here once. Default corner is top-right. */
+.holiday-christmas .card::after,
+.holiday-newyear .card::after {
+	content: '';
+	position: absolute;
+	z-index: 3; /* above the stretched link (1) and term chips (2) */
+	pointer-events: none;
+	top: calc(var(--hat-top) * var(--hat-scale, 1));
+	right: calc(var(--hat-side) * var(--hat-scale, 1));
+	width: calc(var(--hat-w) * var(--hat-scale, 1));
+	aspect-ratio: var(--hat-ratio);
+	background: var(--hat-img) center / contain no-repeat;
+	transform: rotate(var(--hat-rot));
+	transform-origin: 50% 85%;
+	filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55));
+	transition: transform 0.35s cubic-bezier(.3, 1.6, .5, 1);
+}
+.holiday-christmas .card:hover::after,
+.holiday-newyear .card:hover::after {
+	transform: rotate(calc(var(--hat-rot) + 7deg));
+}
+
+/* "Random" corner: an irregular nth-child mix so the pattern doesn't read as
+   alternating. Grid order 1..13 -> L R R L L R R R L L R L L. Same every
+   load, which is the price of staying CSS-only. */
+.holiday-christmas .card-grid > .card:nth-child(4n+1)::after,
+.holiday-christmas .card-grid > .card:nth-child(6n+4)::after,
+.holiday-christmas .card-grid > .card:nth-child(12)::after,
+.holiday-christmas .featured-grid > .card:nth-child(1)::after,
+.holiday-newyear .card-grid > .card:nth-child(4n+1)::after,
+.holiday-newyear .card-grid > .card:nth-child(6n+4)::after,
+.holiday-newyear .card-grid > .card:nth-child(12)::after,
+.holiday-newyear .featured-grid > .card:nth-child(1)::after {
+	right: auto;
+	left: calc(var(--hat-side) * var(--hat-scale, 1));
+	transform: scaleX(-1) rotate(var(--hat-rot));
+}
+.holiday-christmas .card-grid > .card:nth-child(4n+1):hover::after,
+.holiday-christmas .card-grid > .card:nth-child(6n+4):hover::after,
+.holiday-christmas .card-grid > .card:nth-child(12):hover::after,
+.holiday-christmas .featured-grid > .card:nth-child(1):hover::after,
+.holiday-newyear .card-grid > .card:nth-child(4n+1):hover::after,
+.holiday-newyear .card-grid > .card:nth-child(6n+4):hover::after,
+.holiday-newyear .card-grid > .card:nth-child(12):hover::after,
+.holiday-newyear .featured-grid > .card:nth-child(1):hover::after {
+	transform: scaleX(-1) rotate(calc(var(--hat-rot) + 7deg));
+}
+
+/* The pinned hero gets a proportionally bigger hat. */
+.holiday-christmas .home-pinned .card::after,
+.holiday-newyear .home-pinned .card::after {
+	--hat-scale: 1.7;
+	--hat-side: 6px; /* full-bleed card: overhang would leave the viewport */
+}
+
+@media (max-width: 767px) {
+	.holiday-christmas .card::after,
+	.holiday-newyear .card::after { --hat-scale: 0.8; }
+	.holiday-christmas .home-pinned .card::after,
+	.holiday-newyear .home-pinned .card::after { --hat-scale: 1.15; }
+}
+
+/* Full-viewport fixed layers behind (z -1) and in front of (z 50, below the
+   sticky header's 100) the content. Neither ever takes a click. */
+.holiday-christmas::before,
+.holiday-newyear::before,
+.holiday-christmas::after,
+.holiday-newyear::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	z-index: -1;
+}
+.holiday-christmas::after,
+.holiday-newyear::after {
+	z-index: 50;
+	display: none;
+}
+[data-front="on"] .holiday-christmas::after,
+[data-front="on"] .holiday-newyear::after {
+	display: block;
+}
+
+/* Footer stripe + headers become positioning contexts for their decorations. */
+.holiday-christmas .site-footer .hazard-rule,
+.holiday-newyear .site-footer .hazard-rule {
+	position: relative;
+	overflow: visible; /* UA stylesheet clips <hr>; the drift hangs outside it */
+	opacity: 1; /* the 0.92 would ghost the snow sitting on it */
+}
+.holiday-christmas .site-footer__col .widget-title,
+.holiday-newyear .site-footer__col .widget-title {
+	position: relative;
+}
+.holiday-christmas .site-footer .hazard-rule::before,
+.holiday-christmas .site-footer .hazard-rule::after,
+.holiday-newyear .site-footer .hazard-rule::before,
+.holiday-newyear .site-footer .hazard-rule::after,
+.holiday-christmas .site-footer__col .widget-title::before,
+.holiday-christmas .site-footer__col .widget-title::after,
+.holiday-newyear .site-footer__col .widget-title::before,
+.holiday-newyear .site-footer__col .widget-title::after {
+	content: '';
+	position: absolute;
+	pointer-events: none;
+}
+
+/* =========================================================================
+   CHRISTMAS - Santa hats
+   ========================================================================= */
+
+/* A - floppy cartoon hat (SVG), tip flops outward with the pom-pom. */
+[data-santa="a"] .holiday-christmas .card::after {
+	--hat-w: 70px; --hat-ratio: 100 / 80; --hat-top: -34px; --hat-side: -22px; --hat-rot: 22deg;
+	--hat-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'><path d='M14 64 C18 36 34 12 60 8 C78 5 92 16 92 34 C84 26 74 24 68 30 C74 42 80 54 84 64 Z' fill='%23c8102e'/><path d='M52 11 C62 28 70 46 73 64 L84 64 C80 54 74 42 68 30 C74 24 84 26 92 34 C90 22 80 12 68 9 Z' fill='%239c0c24'/><path d='M22 56 C26 40 36 24 50 16' stroke='%23e8455c' stroke-width='3' fill='none' stroke-linecap='round' opacity='.7'/><rect x='6' y='58' width='86' height='18' rx='9' fill='%23f5f1e8'/><rect x='10' y='69' width='78' height='7' rx='3.5' fill='%23d9d2c3'/><circle cx='91' cy='35' r='9.5' fill='%23f5f1e8'/><circle cx='93' cy='38' r='5' fill='%23d9d2c3' opacity='.7'/></svg>");
+}
+
+/* B - pure CSS gradients, no image: a straight cone (two-tone conic), a
+   brim band and a pom-pom. Simpler silhouette, slightly jaggier edges. */
+[data-santa="b"] .holiday-christmas .card::after {
+	--hat-w: 54px; --hat-ratio: 54 / 66; --hat-top: -40px; --hat-side: -16px; --hat-rot: 24deg;
+	--hat-img: none;
+	background:
+		radial-gradient(circle at 50% 9px, #f5f1e8 0 7.5px, transparent 8.5px),
+		linear-gradient(#f5f1e8 0 65%, #d9d2c3 65%) 0 100% / 100% 15px no-repeat,
+		conic-gradient(from 154deg at 50% 8px, #c8102e 0 26deg, #9c0c24 26deg 52deg, transparent 52deg) 0 0 / 100% calc(100% - 12px) no-repeat;
+}
+
+/* C - smaller hat with the tip drooping down over the card's outer edge. */
+[data-santa="c"] .holiday-christmas .card::after {
+	--hat-w: 58px; --hat-ratio: 92 / 100; --hat-top: -26px; --hat-side: -20px; --hat-rot: 6deg;
+	--hat-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 100'><path d='M8 40 C14 16 34 4 50 4 C68 4 80 14 82 30 C84 46 84 66 80 86 C76 70 74 54 70 42 L66 40 Z' fill='%23c8102e'/><path d='M50 4 C68 4 80 14 82 30 C84 46 84 66 80 86 C76 70 74 54 70 42 C66 26 60 12 50 4 Z' fill='%239c0c24'/><rect x='2' y='33' width='72' height='15' rx='7.5' fill='%23f5f1e8'/><rect x='6' y='42' width='64' height='6' rx='3' fill='%23d9d2c3'/><circle cx='80' cy='88' r='9' fill='%23f5f1e8'/><circle cx='82' cy='91' r='4.5' fill='%23d9d2c3' opacity='.7'/></svg>");
+}
+
+/* =========================================================================
+   CHRISTMAS - snow (body::before behind, body::after in front)
+   One radial-gradient = one flake per tile; mixing tile sizes hides the
+   repeat. Each layer's travel is a whole multiple of its tile height (and
+   width, when it drifts) so the loop is seamless. Tiles in px, never %.
+   ========================================================================= */
+
+/* A - soft, slow, sparse. */
+[data-snow="a"] .holiday-christmas::before {
+	background-image:
+		radial-gradient(circle at 40px 60px,   rgba(255,255,255,.9)  0 2px,   transparent 2.6px),
+		radial-gradient(circle at 170px 200px, rgba(255,255,255,.8)  0 1.8px, transparent 2.4px),
+		radial-gradient(circle at 90px 120px,  rgba(255,255,255,.6)  0 1.4px, transparent 2px),
+		radial-gradient(circle at 250px 30px,  rgba(255,255,255,.5)  0 1.3px, transparent 1.9px),
+		radial-gradient(circle at 60px 170px,  rgba(255,255,255,.35) 0 1px,   transparent 1.5px);
+	background-size: 233px 271px, 389px 419px, 307px 353px, 283px 331px, 173px 211px;
+	animation: hx-snow-a 32s linear infinite;
+}
+@keyframes hx-snow-a {
+	from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+	to   { background-position: 0 1084px, 0 1257px, 0 706px, 0 662px, 0 422px; }
+}
+
+/* B - denser, three depths falling at three speeds. */
+[data-snow="b"] .holiday-christmas::before {
+	background-image:
+		radial-gradient(circle at 70px 90px,   rgba(255,255,255,.95) 0 3px,   transparent 3.7px),
+		radial-gradient(circle at 30px 40px,   rgba(255,255,255,.9)  0 2.2px, transparent 2.9px),
+		radial-gradient(circle at 120px 150px, rgba(255,255,255,.85) 0 2.2px, transparent 2.9px),
+		radial-gradient(circle at 20px 100px,  rgba(255,255,255,.6)  0 1.5px, transparent 2.1px),
+		radial-gradient(circle at 90px 30px,   rgba(255,255,255,.6)  0 1.5px, transparent 2.1px),
+		radial-gradient(circle at 50px 20px,   rgba(255,255,255,.4)  0 1px,   transparent 1.5px),
+		radial-gradient(circle at 15px 80px,   rgba(255,255,255,.35) 0 1px,   transparent 1.5px);
+	background-size: 271px 307px, 181px 211px, 197px 223px, 131px 151px, 149px 167px, 89px 113px, 101px 97px;
+	animation: hx-snow-b 24s linear infinite;
+}
+@keyframes hx-snow-b {
+	from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+	to   { background-position: 0 1535px, 0 1055px, 0 892px, 0 604px, 0 668px, 0 339px, 0 291px; }
+}
+
+/* C - light flurry on a gusting sideways drift. */
+[data-snow="c"] .holiday-christmas::before {
+	background-image:
+		radial-gradient(circle at 50px 70px,  rgba(255,255,255,.9)  0 2px,   transparent 2.6px),
+		radial-gradient(circle at 200px 40px, rgba(255,255,255,.6)  0 1.6px, transparent 2.2px),
+		radial-gradient(circle at 70px 120px, rgba(255,255,255,.4)  0 1.1px, transparent 1.6px);
+	background-size: 200px 241px, 280px 301px, 150px 173px;
+	animation: hx-snow-c 22s linear infinite;
+}
+@keyframes hx-snow-c {
+	0%   { background-position: 0 0, 0 0, 0 0; }
+	30%  { background-position: 150px 289px, -40px 181px, 70px 104px; }
+	55%  { background-position: 90px 530px, -190px 331px, 40px 190px; }
+	100% { background-position: 200px 964px, -280px 602px, 150px 346px; }
+}
+
+/* In front: a few big, faint, slow flakes drifting over the cards. */
+.holiday-christmas::after {
+	opacity: 0.45;
+	background-image:
+		radial-gradient(circle at 120px 80px,  #fff 0 3px,   transparent 3.8px),
+		radial-gradient(circle at 300px 350px, #fff 0 2.5px, transparent 3.2px);
+	background-size: 420px 480px, 530px 610px;
+	animation: hx-snow-front 36s linear infinite;
+}
+@keyframes hx-snow-front {
+	from { background-position: 0 0, 0 0; }
+	to   { background-position: 420px 1440px, -530px 1220px; }
+}
+
+/* =========================================================================
+   CHRISTMAS - footer snow
+   ========================================================================= */
+
+/* A - smooth rolling drift on the stripe + a soft cap on each header. */
+[data-drift="a"] .holiday-christmas .site-footer .hazard-rule::before {
+	left: 0; right: 0; bottom: calc(100% - 2px); height: 20px;
+	background:
+		radial-gradient(ellipse 52px 13px at 50% 100%, #ffffff 97%, transparent 100%) 46px 100% / 120px 20px repeat-x,
+		radial-gradient(ellipse 76px 17px at 50% 100%, #e6ecf3 97%, transparent 100%) 0 100% / 170px 20px repeat-x,
+		linear-gradient(#f3f6f9, #f3f6f9) 0 100% / 100% 5px no-repeat;
+	filter: drop-shadow(0 -1px 2px rgba(0, 0, 0, 0.35));
+}
+[data-drift="a"] .holiday-christmas .site-footer__col .widget-title::before {
+	/* Overlapping half-domes, flat-bottomed, resting on the cap height. */
+	left: -2px; top: -0.2em; width: 5.4em; height: 0.62em;
+	background:
+		radial-gradient(farthest-side at 50% 100%, #ffffff 96%, transparent) 0 100% / 2.2em 0.5em no-repeat,
+		radial-gradient(farthest-side at 50% 100%, #eef2f7 96%, transparent) 1.3em 100% / 2.9em 0.62em no-repeat,
+		radial-gradient(farthest-side at 50% 100%, #ffffff 96%, transparent) 3.5em 100% / 1.9em 0.4em no-repeat;
+	filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+/* B - lumpy drift with icicles hanging under the stripe; headers get snow
+   piled along their hairline rule with a few drips. */
+[data-drift="b"] .holiday-christmas .site-footer .hazard-rule::before {
+	left: 0; right: 0; bottom: calc(100% - 2px); height: 24px;
+	background:
+		radial-gradient(circle at 50% 100%, #ffffff 0 14px, transparent 14.6px) 20px 100% / 53px 24px repeat-x,
+		radial-gradient(circle at 50% 100%, #edf2f7 0 19px, transparent 19.6px) 0 100% / 89px 24px repeat-x,
+		radial-gradient(circle at 50% 100%, #f7f9fb 0 10px, transparent 10.6px) 7px 100% / 31px 24px repeat-x,
+		linear-gradient(#f3f6f9, #f3f6f9) 0 100% / 100% 6px no-repeat;
+	filter: drop-shadow(0 -1px 2px rgba(0, 0, 0, 0.35));
+}
+[data-drift="b"] .holiday-christmas .site-footer .hazard-rule::after {
+	left: 0; right: 0; top: 100%; height: 24px;
+	background:
+		conic-gradient(from 170deg at 50% 0, #e9f0f7 0 20deg, transparent 0) 14px 0 / 83px 24px repeat-x,
+		conic-gradient(from 168deg at 50% 0, #dfe8f1 0 24deg, transparent 0) 0 0 / 59px 15px repeat-x,
+		conic-gradient(from 166deg at 50% 0, #f3f7fb 0 28deg, transparent 0) 37px 0 / 47px 9px repeat-x;
+	opacity: 0.9;
+}
+[data-drift="b"] .holiday-christmas .site-footer__col .widget-title::before {
+	/* Snow piled along the header's hairline rule. */
+	left: 0; right: 0; bottom: -1px; height: 8px;
+	background:
+		radial-gradient(farthest-side at 50% 100%, #ffffff 95%, transparent) 4px 100% / 26px 7px repeat-x,
+		radial-gradient(farthest-side at 50% 100%, #e9eff6 95%, transparent) 0 100% / 41px 8px repeat-x,
+		linear-gradient(#f3f6f9, #f3f6f9) 0 100% / 100% 3px no-repeat;
+	filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.35));
+}
+[data-drift="b"] .holiday-christmas .site-footer__col .widget-title::after {
+	left: 0; right: 0; top: calc(100% + 1px); height: 9px;
+	background:
+		conic-gradient(from 164deg at 50% 0, #e9f0f7 0 32deg, transparent 0) 12px 0 / 47px 9px repeat-x,
+		conic-gradient(from 162deg at 50% 0, #dfe8f1 0 36deg, transparent 0) 30px 0 / 71px 6px repeat-x;
+}
+
+/* =========================================================================
+   NEW YEAR'S - party hats
+   ========================================================================= */
+.holiday-newyear .card::after { transform-origin: 50% 90%; }
+
+/* A - hazard-striped cone: yellow/black like the theme's stripe. */
+[data-party="a"] .holiday-newyear .card::after {
+	--hat-w: 44px; --hat-ratio: 60 / 84; --hat-top: -46px; --hat-side: -10px; --hat-rot: 14deg;
+	--hat-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 84'><defs><pattern id='s' width='12' height='12' patternUnits='userSpaceOnUse' patternTransform='rotate(-45)'><rect width='6' height='12' fill='%230a0a0a'/></pattern></defs><path d='M30 10 L55 76 L5 76 Z' fill='%23f4c20d'/><path d='M30 10 L55 76 L5 76 Z' fill='url(%23s)'/><path d='M30 10 L55 76 L44 76 Z' fill='%23000' opacity='.18'/><ellipse cx='30' cy='76' rx='26' ry='5' fill='%230a0a0a'/><ellipse cx='30' cy='75' rx='24' ry='3' fill='%23f4c20d'/><circle cx='30' cy='8' r='7' fill='%23ffce26'/><circle cx='28' cy='6' r='2.5' fill='%23fff3c2'/></svg>");
+}
+
+/* B - multicolour polka-dot cone with a tassel burst on top. */
+[data-party="b"] .holiday-newyear .card::after {
+	--hat-w: 46px; --hat-ratio: 60 / 90; --hat-top: -52px; --hat-side: -10px; --hat-rot: 13deg;
+	--hat-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 90'><defs><pattern id='d' width='11' height='11' patternUnits='userSpaceOnUse'><circle cx='3' cy='3' r='2.2' fill='%23ffce26'/><circle cx='8.5' cy='8.5' r='2.2' fill='%233fd5e8'/></pattern></defs><path d='M30 18 L55 82 L5 82 Z' fill='%23e2367a'/><path d='M30 18 L55 82 L5 82 Z' fill='url(%23d)'/><path d='M30 18 L55 82 L44 82 Z' fill='%23000' opacity='.2'/><path d='M5 82 l5-5 5 5 5-5 5 5 5-5 5 5 5-5 5 5 5-5 5 5 z' fill='%23f5f1e8'/><g stroke-width='2.4' stroke-linecap='round'><path d='M30 18 L30 3' stroke='%23ffce26'/><path d='M30 18 L19 6' stroke='%233fd5e8'/><path d='M30 18 L41 6' stroke='%23f5f1e8'/><path d='M30 18 L15 14' stroke='%23e2367a'/><path d='M30 18 L45 14' stroke='%23ffce26'/></g></svg>");
+}
+
+/* C - metallic gold cone with a star and a curling streamer. */
+[data-party="c"] .holiday-newyear .card::after {
+	--hat-w: 50px; --hat-ratio: 70 / 92; --hat-top: -50px; --hat-side: -14px; --hat-rot: 14deg;
+	--hat-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 92'><defs><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%237a5a0c'/><stop offset='.3' stop-color='%23ffe08a'/><stop offset='.5' stop-color='%23c8990a'/><stop offset='.72' stop-color='%23fff3c2'/><stop offset='1' stop-color='%236b4e08'/></linearGradient></defs><path d='M50 40 C62 46 66 58 58 64 C52 68 46 62 52 57 C56 54 60 60 58 66 C56 74 62 80 68 78' stroke='%23e2367a' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M32 16 L57 84 L7 84 Z' fill='url(%23g)'/><path d='M14 66 L50 66 M20 50 L44 50 M25 34 L39 34' stroke='%230a0a0a' stroke-width='1.2' opacity='.35'/><ellipse cx='32' cy='84' rx='26' ry='5' fill='%23c8990a'/><path d='M32 2 l3.2 7 7.6 .8 -5.7 5 1.7 7.5 -6.8-3.9 -6.8 3.9 1.7-7.5 -5.7-5 7.6-.8z' fill='%23fff3c2' stroke='%23c8990a' stroke-width='1'/></svg>");
+}
+
+/* =========================================================================
+   NEW YEAR'S - fireworks
+   Each burst is one 4px pseudo-element whose box-shadow list IS the burst:
+   32 shadows (outer ring 20, inner ring 12). Because every keyframe has the
+   same shadow count, the browser interpolates each dot from collapsed ->
+   ring -> drooping + faded. Launch (variant B) reuses the same 32 shadows as
+   the rising trail, so the trail "opens" into the burst. Keyframes are
+   written by the script at the bottom (Sass loop in the shipped version).
+   ========================================================================= */
+.holiday-newyear::before,
+.holiday-newyear .site-main::before,
+.holiday-newyear .site-main::after {
+	content: '';
+	position: fixed;
+	z-index: -1;
+	pointer-events: none;
+	inset: auto;
+	width: 5px;
+	height: 5px;
+	margin: -2.5px 0 0 -2.5px;
+	border-radius: 50%;
+	opacity: 0;
+}
+/* Cards cover most of the viewport, so bursts behind the content are mostly
+   hidden. "In front" lifts them over the cards (still below the header) and
+   screen-blends them so they read as light, never as paint over the text. */
+[data-fwlayer="front"] .holiday-newyear .site-main::before,
+[data-fwlayer="front"] .holiday-newyear .site-main::after,
+[data-fwlayer="front"]:not([data-fw="c"]) .holiday-newyear::before {
+	z-index: 40;
+	mix-blend-mode: screen;
+}
+[data-fw="c"] .holiday-newyear::before {
+	/* C swaps the third burst for a full-viewport glitter fall. */
+	inset: 0; width: auto; height: auto; margin: 0; border-radius: 0; opacity: 1;
+	background-image:
+		radial-gradient(circle at 40px 60px,   rgba(255,224,138,.95) 0 1.6px, transparent 2.2px),
+		radial-gradient(circle at 170px 200px, rgba(255,255,255,.8)  0 1.2px, transparent 1.8px),
+		radial-gradient(circle at 100px 130px, rgba(244,194,13,.7)   0 1.2px, transparent 1.8px),
+		radial-gradient(circle at 60px 30px,   rgba(226,54,122,.6)   0 1px,   transparent 1.5px),
+		radial-gradient(circle at 20px 90px,   rgba(63,213,232,.55)  0 1px,   transparent 1.5px);
+	background-size: 230px 270px, 230px 270px, 160px 190px, 120px 140px, 140px 120px;
+	animation: hx-glitter 40s linear infinite, hx-twinkle 2.6s ease-in-out infinite alternate;
+}
+[data-fw="c"] .holiday-newyear .site-main::after { display: none; }
+@keyframes hx-glitter {
+	from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+	to   { background-position: 0 540px, 0 540px, 160px 380px, -120px 280px, 0 240px; }
+}
+@keyframes hx-twinkle {
+	from { opacity: 1; }
+	to   { opacity: 0.55; }
+}
+
+/* In front: a few warm embers drifting up. */
+.holiday-newyear::after {
+	opacity: 0.5;
+	background-image:
+		radial-gradient(circle at 120px 80px,  rgba(255,206,38,.9)  0 2px,   transparent 2.8px),
+		radial-gradient(circle at 300px 350px, rgba(255,140,60,.8)  0 1.6px, transparent 2.3px);
+	background-size: 420px 480px, 530px 610px;
+	animation: hx-embers 30s linear infinite;
+}
+@keyframes hx-embers {
+	from { background-position: 0 0, 0 0; }
+	to   { background-position: -420px -960px, 530px -1220px; }
+}
+
+/* =========================================================================
+   NEW YEAR'S - footer
+   ========================================================================= */
+
+/* A - confetti scattered on the stripe and sprinkled on the headers. */
+[data-nyfoot="a"] .holiday-newyear .site-footer .hazard-rule::before {
+	left: 0; right: 0; bottom: calc(100% - 2px); height: 18px;
+	background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='18'><rect x='6' y='9' width='8' height='3.5' fill='%23e2367a' transform='rotate(-25 10 10)'/><rect x='26' y='4' width='3.5' height='8' fill='%233fd5e8' transform='rotate(20 28 8)'/><circle cx='43' cy='13' r='2' fill='%23f5f1e8'/><rect x='55' y='11' width='8' height='3.5' fill='%23ffce26' transform='rotate(35 59 13)'/><rect x='76' y='3' width='7' height='3.5' fill='%238f6bff' transform='rotate(-10 79 5)'/><rect x='93' y='10' width='3.5' height='8' fill='%23e2367a' transform='rotate(-35 95 14)'/><circle cx='110' cy='6' r='1.8' fill='%23ffce26'/><rect x='120' y='12' width='8' height='3.5' fill='%233fd5e8' transform='rotate(15 124 14)'/><rect x='138' y='5' width='3.5' height='7' fill='%23f5f1e8' transform='rotate(40 140 8)'/></svg>") 0 100% / 150px 18px repeat-x;
+}
+[data-nyfoot="a"] .holiday-newyear .site-footer__col .widget-title::before {
+	left: 0; top: -0.5em; width: 5.5em; height: 0.77em;
+	background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14'><rect x='4' y='6' width='8' height='3.5' fill='%23e2367a' transform='rotate(-25 8 8)'/><rect x='22' y='2' width='3.5' height='8' fill='%233fd5e8' transform='rotate(20 24 6)'/><circle cx='40' cy='9' r='2' fill='%23f5f1e8'/><rect x='52' y='6' width='8' height='3.5' fill='%23ffce26' transform='rotate(35 56 8)'/><rect x='72' y='3' width='3.5' height='8' fill='%238f6bff' transform='rotate(-30 74 7)'/><rect x='88' y='8' width='7' height='3.5' fill='%23e2367a' transform='rotate(10 91 10)'/></svg>") 0 0 / contain no-repeat;
+}
+
+/* B - streamer swags draped under the stripe and under each header rule. */
+[data-nyfoot="b"] .holiday-newyear .site-footer .hazard-rule::after {
+	left: 0; right: 0; top: 100%; height: 22px;
+	background:
+		radial-gradient(circle at 50% 0, transparent 22px, #e2367a 22.5px 25px, transparent 25.5px) 0 -6px / 56px 30px repeat-x,
+		radial-gradient(circle at 50% 0, transparent 22px, #3fd5e8 22.5px 25px, transparent 25.5px) 28px -10px / 56px 30px repeat-x;
+}
+[data-nyfoot="b"] .holiday-newyear .site-footer__col .widget-title::after {
+	left: 0; right: 0; top: 100%; height: 10px;
+	background:
+		radial-gradient(farthest-side at 50% 0, transparent 82%, #ffce26 84% 98%, transparent) 0 0 / 46px 9px repeat-x,
+		radial-gradient(farthest-side at 50% 0, transparent 80%, #e2367a 82% 98%, transparent) 23px 0 / 46px 7px repeat-x;
+}
+
+/* =========================================================================
+   Freeze motion - mirrors what the shipped prefers-reduced-motion block will
+   do: everything stops where it rests; fireworks hold a faint open burst.
+   ========================================================================= */
+.frozen .holiday-christmas::before,
+.frozen .holiday-christmas::after,
+.frozen .holiday-newyear::before,
+.frozen .holiday-newyear::after,
+.frozen .holiday-newyear .site-main::before,
+.frozen .holiday-newyear .site-main::after {
+	animation: none !important;
+}
+.frozen .holiday-christmas .card::after,
+.frozen .holiday-newyear .card::after {
+	transition: none;
+}
+</style>
+<style id="hx-fireworks"></style>
+</head>
+
+<body class="home holiday-christmas">
+
+<header class="site-header">
+	<div class="site-header__bar">
+		<div class="site-header__brand">
+			<a href="#" class="site-title">spudWorks</a>
+			<span class="site-tagline">Miniatures, games &amp; fiction</span>
+		</div>
+	</div>
+</header>
+
+<main class="site-main" id="main">
+
+<section class="home-masthead container">
+	<span class="hazard-accent" aria-hidden="true"></span>
+</section>
+
+<section class="home-pinned container">
+	<article class="card card--pinned">
+		<div class="card__media" aria-hidden="true"><img data-ph="0" alt=""></div>
+		<div class="card__body card__body--centered">
+			<span class="card-flag">Featured</span>
+			<div class="card-meta">
+				<ul class="term-chips"><li><a href="#">Campaign</a></li><li><a href="#">Underhive</a></li></ul>
+				<h1 class="card-title"><a class="stretched-link" href="#">The Long Winter in Hive Secundus</a></h1>
+				<p class="card-subhead">A twelve-week campaign, three gangs and one very cold sump.</p>
+				<p class="card-byline"><span class="card-byline__author">Colin</span> <span class="card-byline__sep">&middot;</span> <time>December 1, 2026</time></p>
+			</div>
+		</div>
+	</article>
+</section>
+
+<section class="home-featured container">
+	<div class="featured-grid" id="featured"></div>
+</section>
+
+<section class="home-grid container">
+	<div class="card-grid" id="grid"></div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+	<hr class="hazard-rule">
+	<div class="site-footer__inner">
+		<div class="site-footer__columns">
+			<div class="site-footer__col">
+				<section class="widget widget_nav_menu">
+					<h2 class="widget-title">Sections</h2>
+					<ul class="menu">
+						<li class="menu-item"><a href="#">Painting</a></li>
+						<li class="menu-item"><a href="#">Battle Reports</a></li>
+						<li class="menu-item"><a href="#">Fiction</a></li>
+					</ul>
+				</section>
+			</div>
+			<div class="site-footer__col">
+				<section class="widget widget_text">
+					<h2 class="widget-title">About</h2>
+					<div class="textwidget"><p>A small magazine about tiny soldiers, big campaigns and the stories in between.</p></div>
+				</section>
+			</div>
+			<div class="site-footer__col">
+				<section class="widget widget_nav_menu">
+					<h2 class="widget-title">Elsewhere</h2>
+					<ul class="menu">
+						<li class="menu-item"><a href="#">Instagram</a></li>
+						<li class="menu-item"><a href="#">RSS</a></li>
+					</ul>
+				</section>
+			</div>
+		</div>
+		<p class="site-footer__copy">&copy; 2026 spudWorks</p>
+	</div>
+</footer>
+
+<!-- ======================= concept toolbar ======================= -->
+<aside class="hx-bar" id="hx-bar">
+	<h3>Holiday concepts <button type="button" id="hx-collapse">hide</button></h3>
+	<div class="hx-body">
+		<div class="hx-group" data-key="theme">
+			<span>Body class</span>
+			<button data-val="holiday-christmas">Christmas</button>
+			<button data-val="holiday-newyear">New Year's</button>
+			<button data-val="">Standard</button>
+		</div>
+
+		<div class="hx-group" data-key="santa" data-for="holiday-christmas">
+			<span>Santa hat</span>
+			<button data-val="a">A floppy</button><button data-val="b">B CSS cone</button><button data-val="c">C droop</button>
+			<small>A/C: SVG data-URI &middot; B: gradients only</small>
+		</div>
+		<div class="hx-group" data-key="snow" data-for="holiday-christmas">
+			<span>Snow (behind)</span>
+			<button data-val="a">A sparse</button><button data-val="b">B dense 3-depth</button><button data-val="c">C gusty drift</button>
+		</div>
+		<div class="hx-group" data-key="drift" data-for="holiday-christmas">
+			<span>Footer snow</span>
+			<button data-val="a">A smooth + caps</button><button data-val="b">B lumpy + icicles</button>
+		</div>
+
+		<div class="hx-group" data-key="party" data-for="holiday-newyear">
+			<span>Party hat</span>
+			<button data-val="a">A hazard stripe</button><button data-val="b">B polka + tassel</button><button data-val="c">C gold + streamer</button>
+		</div>
+		<div class="hx-group" data-key="fw" data-for="holiday-newyear">
+			<span>Fireworks (behind)</span>
+			<button data-val="a">A bursts</button><button data-val="b">B launch + burst</button><button data-val="c">C glitter + 1 burst</button>
+		</div>
+		<div class="hx-group" data-key="fwlayer" data-for="holiday-newyear">
+			<span>Fireworks layer</span>
+			<button data-val="front">In front (screen blend)</button><button data-val="behind">Behind content</button>
+			<small>Behind: only the gutters/margins show them</small>
+		</div>
+		<div class="hx-group" data-key="nyfoot" data-for="holiday-newyear">
+			<span>Footer</span>
+			<button data-val="a">A confetti</button><button data-val="b">B streamers</button><button data-val="none">None</button>
+		</div>
+
+		<div class="hx-group" data-key="front">
+			<span>Faint layer in front</span>
+			<button data-val="on">On</button><button data-val="off">Off</button>
+			<small>Christmas: big flakes &middot; New Year's: rising embers</small>
+		</div>
+		<div class="hx-group" data-key="frozen">
+			<span>Motion</span>
+			<button data-val="">Running</button><button data-val="frozen">Frozen (reduced-motion)</button>
+		</div>
+	</div>
+</aside>
+
+<script>
+/* ---- Mock home content: mirrors spudmagCardBeat()'s 13-card rhythm. ---- */
+(function () {
+	var beat = [
+		['overlay', 'span-3 row-2'], ['under', 'span-3'], ['under', 'span-3'],
+		['overlay', 'span-2'], ['overlay', 'span-2'], ['overlay', 'span-2'],
+		['under', 'span-3'], ['overlay', 'span-3 row-2'], ['under', 'span-3'],
+		['overlay', 'span-3'], ['under', 'span-3'], ['under', 'span-3'], ['overlay', 'span-3']
+	];
+	var titles = [
+		'Painting Snow Bases That Don\'t Look Like Sugar', 'Battle Report: The Sump Rats Strike Back',
+		'Five Terrain Pieces Under Twenty Bucks', 'Ash Wastes Nomads, Reviewed',
+		'The Year in Miniatures', 'Fiction: Lanterns Over the Spire', 'Kitbashing a Cargo-8 Ridgehauler',
+		'Campaign Diary, Week Six', 'Contrast Paints on Cold Weather Gear', 'Gang Spotlight: The Frostbitten',
+		'How We Run Narrative Nights', 'Magnetising Everything', 'A Quiet Holiday Skirmish'
+	];
+	var chips = ['Painting', 'Necromunda', 'Terrain', 'Review', 'Fiction', 'Campaign'];
+	var noImage = { 4: true, 6: true };
+
+	function meta(i, tag, stretch) {
+		return '<div class="card-meta"><ul class="term-chips"><li><a href="#">' + chips[i % chips.length] + '</a></li></ul>' +
+			'<' + tag + ' class="card-title"><a' + (stretch ? ' class="stretched-link"' : '') + ' href="#">' + titles[i % titles.length] + '</a></' + tag + '>' +
+			'<p class="card-byline"><time>November ' + (28 - i) + ', 2026</time></p></div>';
+	}
+
+	var featured = '';
+	for (var f = 0; f < 3; f++) {
+		featured += '<article class="card card--featured"><div class="card__media" aria-hidden="true"><img data-ph="' + (f + 1) + '" alt=""></div>' +
+			'<div class="card__body">' + meta(f + 7, 'h2', true) + '</div></article>';
+	}
+	document.getElementById('featured').innerHTML = featured;
+
+	var grid = '';
+	beat.forEach(function (b, i) {
+		var ph = '<img data-ph="' + (i + 4) + '" alt="">';
+		if (b[0] === 'under') {
+			grid += '<article class="card card--under ' + b[1] + '">' +
+				(noImage[i] ? '<a class="card__media card__media--hazard" href="#"></a>' : '<a class="card__media" href="#">' + ph + '</a>') +
+				'<div class="card__body">' + meta(i, 'h2', false) + '</div></article>';
+		} else {
+			grid += '<article class="card card--overlay ' + b[1] + (noImage[i] ? ' card--noimage' : '') + '">' +
+				(noImage[i] ? '' : '<div class="card__media" aria-hidden="true">' + ph + '</div>') +
+				'<div class="card__body card__body--centered">' + meta(i, 'h2', true) + '</div></article>';
+		}
+	});
+	document.getElementById('grid').innerHTML = grid;
+
+	/* Placeholder photos: dark, moody gradient SVGs so the scrims read right. */
+	var hues = [210, 25, 160, 280, 0, 190, 45, 120, 330, 220, 15, 260, 95, 180, 300, 50];
+	document.querySelectorAll('img[data-ph]').forEach(function (img) {
+		var n = +img.dataset.ph, h = hues[n % hues.length];
+		var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 500' preserveAspectRatio='xMidYMid slice'>" +
+			"<defs><linearGradient id='a' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(" + h + ",35%,32%)'/><stop offset='1' stop-color='hsl(" + ((h + 40) % 360) + ",30%,12%)'/></linearGradient>" +
+			"<radialGradient id='b'><stop offset='0' stop-color='hsl(" + ((h + 180) % 360) + ",60%,60%)' stop-opacity='.55'/><stop offset='1' stop-opacity='0'/></radialGradient></defs>" +
+			"<rect width='800' height='500' fill='url(#a)'/><circle cx='" + (180 + (n * 97) % 440) + "' cy='" + (120 + (n * 53) % 260) + "' r='220' fill='url(#b)'/>" +
+			"<path d='M0 420 L160 330 L300 380 L470 290 L620 360 L800 300 L800 500 L0 500Z' fill='hsl(" + h + ",20%,8%)' opacity='.8'/></svg>";
+		img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+		img.style.width = '100%'; img.style.height = '100%';
+	});
+})();
+
+/* ---- Firework keyframes (a Sass loop in the shipped version). ---- */
+(function () {
+	function rgba(hex, a) {
+		var n = parseInt(hex.slice(1), 16);
+		return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+	}
+	var OUTER = 20, INNER = 12;
+	/* scale: fraction of radius; a: alpha; dy: gravity sag (outer dots sag more); s: spread */
+	function ring(b, scale, a, dy, s) {
+		var out = [];
+		for (var i = 0; i < OUTER; i++) {
+			var t = i / OUTER * Math.PI * 2;
+			out.push((Math.cos(t) * b.r * scale).toFixed(1) + 'px ' + (Math.sin(t) * b.r * scale + dy).toFixed(1) + 'px 0 ' + s + 'px ' + rgba(b.c1, a));
+		}
+		for (var j = 0; j < INNER; j++) {
+			var u = (j + 0.5) / INNER * Math.PI * 2;
+			out.push((Math.cos(u) * b.r * 0.55 * scale).toFixed(1) + 'px ' + (Math.sin(u) * b.r * 0.55 * scale + dy * 0.6).toFixed(1) + 'px 0 ' + s + 'px ' + rgba(b.c2, a));
+		}
+		return out.join(', ');
+	}
+	function trail(b, len) {
+		var out = [];
+		for (var i = 0; i < OUTER + INNER; i++) {
+			var k = i % 16;
+			out.push(((i % 3) - 1) * 0.6 + 'px ' + (4 + k * len).toFixed(1) + 'px 0 -0.5px ' + rgba('#ffd27a', (0.85 * (1 - k / 16)).toFixed(2)));
+		}
+		return out.join(', ');
+	}
+
+	var bursts = [
+		{ sel: '.site-main::before', left: '14%', top: 22, r: 74, c1: '#f4c20d', c2: '#fff3c2', dur: 6.2, delay: 0 },
+		{ sel: '.site-main::after',  left: '82%', top: 30, r: 58, c1: '#e2367a', c2: '#ffd1e3', dur: 7.4, delay: 2.1 },
+		{ sel: '::before',           left: '54%', top: 14, r: 88, c1: '#3fd5e8', c2: '#e0f8ff', dur: 8.6, delay: 4.0, body: true }
+	];
+	var css = '';
+	bursts.forEach(function (b, n) {
+		var host = function (v) { return '[data-fw="' + v + '"] .holiday-newyear' + (b.body ? '' : ' ') + b.sel; };
+		var open = ring(b, 1, 1, 4, 1), gone = ring(b, 1.22, 0, 30, -1);
+
+		/* A: burst in place */
+		css += host('a') + '{left:' + b.left + ';top:' + b.top + 'vh;animation:hx-fwa' + n + ' ' + b.dur + 's ' + b.delay + 's infinite;}\n';
+		css += '@keyframes hx-fwa' + n + '{' +
+			'0%{opacity:0;box-shadow:' + ring(b, 0.05, 1, 0, 0) + ';animation-timing-function:cubic-bezier(.1,.8,.3,1)}' +
+			'3%{opacity:1}' +
+			'24%{box-shadow:' + open + ';animation-timing-function:ease-in}' +
+			'48%,100%{opacity:0;box-shadow:' + gone + '}}\n';
+
+		/* B: launch streak rising from the bottom, opening into the burst */
+		css += host('b') + '{left:' + b.left + ';top:' + b.top + 'vh;--rise:' + (100 - b.top) + 'vh;animation:hx-fwb' + n + ' ' + (b.dur + 1) + 's ' + b.delay + 's infinite;}\n';
+		css += '@keyframes hx-fwb' + n + '{' +
+			'0%{opacity:1;transform:translateY(var(--rise));background:#ffe9a8;box-shadow:' + trail(b, 3.2) + ';animation-timing-function:cubic-bezier(.2,.7,.4,1)}' +
+			'26%{transform:translateY(0);background:#ffe9a8;box-shadow:' + trail(b, 1.2) + '}' +
+			'28%{background:transparent;box-shadow:' + ring(b, 0.08, 1, 0, 1) + ';animation-timing-function:cubic-bezier(.1,.8,.3,1)}' +
+			'46%{box-shadow:' + open + ';animation-timing-function:ease-in}' +
+			'68%,100%{opacity:0;transform:translateY(0);background:transparent;box-shadow:' + gone + '}}\n';
+
+		/* Frozen / reduced motion: a faint open burst, sitting still. */
+		css += '.frozen' + host('a') + ',.frozen' + host('b') + '{opacity:.45;transform:none;background:transparent;box-shadow:' + open + ';}\n';
+	});
+
+	/* C: one quiet burst over the glitter (the body layer is glitter). */
+	var q = { r: 46, c1: '#ffe08a', c2: '#f5f1e8' };
+	css += '[data-fw="c"] .holiday-newyear .site-main::before{left:72%;top:20vh;animation:hx-fwc 9s 1s infinite;}\n';
+	css += '@keyframes hx-fwc{0%{opacity:0;box-shadow:' + ring(q, 0.05, 1, 0, 0) + ';animation-timing-function:cubic-bezier(.1,.8,.3,1)}3%{opacity:.85}22%{box-shadow:' + ring(q, 1, .85, 3, 0) + ';animation-timing-function:ease-in}40%,100%{opacity:0;box-shadow:' + ring(q, 1.2, 0, 22, -1) + '}}\n';
+	css += '.frozen[data-fw="c"] .holiday-newyear .site-main::before{opacity:.45;box-shadow:' + ring(q, 1, .85, 3, 0) + ';}\n';
+
+	document.getElementById('hx-fireworks').textContent = css;
+})();
+
+/* ---- Toolbar: flips data-* on <html> / the body class. ---- */
+(function () {
+	var root = document.documentElement, body = document.body;
+	var holidayClasses = ['holiday-christmas', 'holiday-newyear'];
+
+	function current(key) {
+		if (key === 'theme') return holidayClasses.filter(function (c) { return body.classList.contains(c); })[0] || '';
+		if (key === 'frozen') return root.classList.contains('frozen') ? 'frozen' : '';
+		return root.dataset[key];
+	}
+	function sync() {
+		var theme = current('theme');
+		document.querySelectorAll('.hx-group').forEach(function (g) {
+			var key = g.dataset.key;
+			g.hidden = !!g.dataset.for && g.dataset.for !== theme;
+			g.querySelectorAll('button').forEach(function (b) {
+				b.setAttribute('aria-pressed', String(b.dataset.val === current(key)));
+			});
+		});
+	}
+	document.querySelectorAll('.hx-group button').forEach(function (b) {
+		b.addEventListener('click', function () {
+			var key = b.closest('.hx-group').dataset.key, val = b.dataset.val;
+			if (key === 'theme') {
+				body.classList.remove.apply(body.classList, holidayClasses);
+				if (val) body.classList.add(val);
+			} else if (key === 'frozen') {
+				root.classList.toggle('frozen', val === 'frozen');
+			} else {
+				root.dataset[key] = val;
+			}
+			sync();
+		});
+	});
+	document.getElementById('hx-collapse').addEventListener('click', function () {
+		var bar = document.getElementById('hx-bar');
+		bar.classList.toggle('is-collapsed');
+		this.textContent = bar.classList.contains('is-collapsed') ? 'show' : 'hide';
+	});
+
+	/* ?theme=newyear&fw=b&frozen=1 deep links, handy for screenshots. */
+	var params = new URLSearchParams(location.search);
+	params.forEach(function (val, key) {
+		if (key === 'theme') {
+			body.classList.remove.apply(body.classList, holidayClasses);
+			if (val) body.classList.add('holiday-' + val);
+		} else if (key === 'frozen') {
+			root.classList.toggle('frozen', val === '1');
+		} else if (key === 'foot') {
+			/* screenshot helper: drop the cards so the footer sits in view */
+			document.querySelectorAll('.home-pinned, .home-featured, .home-grid').forEach(function (el) { el.style.display = 'none'; });
+		} else if (key === 'shot') {
+			document.querySelector('.card--pinned').style.minHeight = '520px';
+		} else if (key === 'bar') {
+			document.getElementById('hx-bar').style.display = val === '0' ? 'none' : '';
+		} else {
+			root.dataset[key] = val;
+		}
+	});
+	sync();
+})();
+</script>
+</body>
+</html>

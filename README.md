@@ -13,6 +13,7 @@ The theme lives at [`src/wp-content/themes/spudworks-mag/`](src/wp-content/theme
 - **Featured hero.** The newest published sticky post stands alone, full width, at the top.
 - **Pinned row.** A strip of three pieces sits under the hero. It is filled from the next-newest sticky posts and backfilled with the latest posts when fewer than three are pinned. A sticky post scheduled for later reserves its spot and appears when it goes live.
 - **Mixed grid.** About a dozen recent pieces follow, in cards of varied shapes.
+- **Holiday themes.** **Customizer → Site Identity → Holiday theme** switches the home page between Standard, Christmas, New Year's and 4th of July. Christmas adds Santa hats to some of the cards, falling snow, and snow along the header and footer. New Year's adds party hats, fireworks and confetti. The 4th of July adds red, white and blue fireworks and half-round flag bunting under the header and footer stripe. All are pure CSS, keyed on a `holiday-christmas` / `holiday-newyear` / `holiday-july4` body class, and they stop moving when the reader prefers reduced motion.
 
 ### Post templates
 

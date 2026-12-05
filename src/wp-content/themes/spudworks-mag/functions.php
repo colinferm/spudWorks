@@ -47,6 +47,8 @@ require_once THEMEDIR . '/lib/email-functions.php';
 require_once THEMEDIR . '/lib/calendar-feed.php';
 require_once THEMEDIR . '/lib/s3-offload.php';
 require_once THEMEDIR . '/lib/link-fixer.php';
+// Outside the is_admin() block: the Customizer preview runs on the front end.
+require_once THEMEDIR . '/lib/holiday.php';
 
 if (defined('WP_CLI') && WP_CLI) {
 	require_once THEMEDIR . '/lib/cli-images.php';
