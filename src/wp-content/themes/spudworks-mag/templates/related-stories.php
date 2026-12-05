@@ -16,9 +16,9 @@ if (empty($related)) {
 	<span class="hazard-accent" aria-hidden="true"></span>
 
 	<div class="related-grid">
-		<?php foreach ($related as $relatedPost) : ?>
+		<?php foreach ($related as $relatedId) : ?>
 			<?php get_template_part('templates/card-under', '', array(
-				'postId'     => $relatedPost->ID,
+				'postId'     => $relatedId,
 				'spanClass'  => '',
 				'showByline' => false
 			)); ?>

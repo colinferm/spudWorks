@@ -29,6 +29,9 @@ define("METAGALLERIES", "_spudmag_galleries");
 define("METARELATED", "_spudmag_related");
 define("METARELATEDTITLE", "_spudmag_related_title");
 
+// Term-meta keys.
+define("METATERMFEATURED", "_spudmag_featured");
+
 // Theme directory + URI, resolved per-site so the theme is multisite-safe.
 define("THEMEDIR", get_template_directory());
 define("THEMEURI", get_template_directory_uri());
@@ -59,6 +62,7 @@ if (is_admin()) {
 	require_once THEMEDIR . '/admin/calendar-settings.php';
 	require_once THEMEDIR . '/admin/comment-bulk-email.php';
 	require_once THEMEDIR . '/admin/media-s3-settings.php';
+	require_once THEMEDIR . '/admin/term-featured.php';
 }
 
 /**

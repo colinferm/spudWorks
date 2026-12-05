@@ -147,7 +147,8 @@ function spudmagGetReviewItem($postId) {
 function spudmagReviewTypes() {
 	return array(
 		'SoftwareApplication' => __('App', 'spudworks-mag'),
-		'Book'                => __('Book', 'spudworks-mag'),
+		'Audiobook'           => __('Audio Book', 'spudworks-mag'),
+		'Book'              => __('Book', 'spudworks-mag'),
 		'BookSeries'          => __('Book Series', 'spudworks-mag'),
 		'Course'              => __('Course List', 'spudworks-mag'),
 		'Game'                => __('Game', 'spudworks-mag'),
@@ -208,14 +209,41 @@ function spudmagTermCountSort($a, $b) {
 }
 
 /**
- * Output up to $max tag/category "chips" for a post:
+ * A post's *featured* tags (termmeta METATERMFEATURED = '1'), most popular
+ * first, ties by name. Returns lightweight objects with term_id/name/slug/
+ * count, enough for get_term_link() via the term_id.
+ *
+ * @return object[]
+ */
+function spudmagFeaturedTags($postId) {
+	global $wpdb;
+
+	$sql = $wpdb->prepare(
+		"SELECT t.term_id, t.name, t.slug, tt.count
+		FROM {$wpdb->term_relationships} tr
+		INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'post_tag'
+		INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+		INNER JOIN {$wpdb->termmeta} tm ON tm.term_id = t.term_id AND tm.meta_key = %s AND tm.meta_value = '1'
+		WHERE tr.object_id = %d
+		ORDER BY tt.count DESC, t.name ASC",
+		METATERMFEATURED,
+		$postId
+	);
+	$rows = $wpdb->get_results($sql);
+	return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Output tag/category "chips" for a post:
  *   1. the post's single most popular category first (by post count, skipping
  *      the default "uncategorized");
  *   2. then its tags ordered by popularity (post count, most first).
- * So a 3-chip card shows the top category + the two most popular tags, and the
- * under-post list uses the same popularity order. Renders nothing with no terms.
+ *
+ * $featuredOnly (the default, used by cards and article headers) limits step 2
+ * to featured tags; false (the under-post list) uses every tag. $max caps the
+ * total chip count; 0 means no cap. Renders nothing with no terms.
  */
-function spudmagTermChips($postId, $max = 3) {
+function spudmagTermChips($postId, $max = 3, $featuredOnly = true) {
 	$chips = array();
 
 	// Lead with the most popular real category.
@@ -231,20 +259,27 @@ function spudmagTermChips($postId, $max = 3) {
 	}
 
 	// Then tags, most popular first.
-	$tags = get_the_tags($postId);
-	if (is_array($tags)) {
-		usort($tags, 'spudmagTermCountSort');
+	if ($featuredOnly) {
+		$tags = spudmagFeaturedTags($postId);
 		$chips = array_merge($chips, $tags);
+	} else {
+		$tags = get_the_tags($postId);
+		if (is_array($tags)) {
+			usort($tags, 'spudmagTermCountSort');
+			$chips = array_merge($chips, $tags);
+		}
 	}
 
-	$chips = array_slice($chips, 0, $max);
+	if ($max > 0) {
+		$chips = array_slice($chips, 0, $max);
+	}
 	if (empty($chips)) {
 		return;
 	}
 
 	echo '<ul class="term-chips">';
 	foreach ($chips as $term) {
-		$link = get_term_link($term);
+		$link = $term instanceof WP_Term ? get_term_link($term) : get_term_link((int) $term->term_id, 'post_tag');
 		if (is_wp_error($link)) {
 			continue;
 		}
@@ -350,70 +385,62 @@ function spudmagHomeItems($count = 12) {
 /**
  * Related stories for a post, ranked tags-first.
  *
- * Candidates are gathered by shared tags (then shared categories) and scored by
- * how many tags they share; ties break toward more recent posts. Falls back to
- * recent posts in the same categories when there is no tag overlap.
+ * Every published post sharing at least one tag (featured or not) is ranked by
+ * how many tags it shares, most first, then newest first — in one query, so an
+ * older post with heavy overlap isn't crowded out by newer single-tag matches.
+ * When that yields fewer than $count, the rest is filled with the newest posts
+ * from the same categories.
  *
- * @return WP_Post[]
+ * @return int[] post IDs, best match first
  */
-function spudmagRelatedStories($postId, $count = 4) {
+function spudmagRelatedStories($postId, $count = 6) {
+	global $wpdb;
+
+	$postId = (int) $postId;
+	$count = (int) $count;
 	$tagIds = wp_get_post_tags($postId, array('fields' => 'ids'));
 	$catIds = wp_get_post_categories($postId, array('fields' => 'ids'));
 
-	$candidates = array();
+	$related = array();
 
 	if (!empty($tagIds)) {
-		$byTag = new WP_Query(array(
-			'post_type'           => 'post',
-			'post_status'         => 'publish',
-			'posts_per_page'      => 20,
-			'ignore_sticky_posts' => true,
-			'post__not_in'        => array($postId),
-			'tag__in'             => $tagIds,
-			'orderby'             => 'date',
-			'order'               => 'DESC',
-			'no_found_rows'       => true
-		));
-		foreach ($byTag->posts as $candidate) {
-			$shared = array_intersect($tagIds, wp_get_post_tags($candidate->ID, array('fields' => 'ids')));
-			$candidates[$candidate->ID] = array('post' => $candidate, 'score' => count($shared));
-		}
-		wp_reset_postdata();
+		$tagIds = array_map('intval', $tagIds);
+		$placeholders = implode(',', array_fill(0, count($tagIds), '%d'));
+		$sql = $wpdb->prepare(
+			"SELECT p.ID, COUNT(*) AS shared
+			FROM {$wpdb->term_relationships} tr
+			INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'post_tag'
+			INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_type = 'post' AND p.post_status = 'publish'
+			WHERE tt.term_id IN ($placeholders) AND p.ID <> %d
+			GROUP BY p.ID
+			ORDER BY shared DESC, p.post_date DESC
+			LIMIT %d",
+			array_merge($tagIds, array($postId, $count))
+		);
+		$tagMatches = $wpdb->get_col($sql);
+		$related = array_map('intval', $tagMatches);
 	}
 
-	if (count($candidates) < $count && !empty($catIds)) {
-		$byCat = new WP_Query(array(
-			'post_type'           => 'post',
-			'post_status'         => 'publish',
-			'posts_per_page'      => 20,
-			'ignore_sticky_posts' => true,
-			'post__not_in'        => array_merge(array($postId), array_keys($candidates)),
-			'category__in'        => $catIds,
-			'orderby'             => 'date',
-			'order'               => 'DESC',
-			'no_found_rows'       => true
-		));
-		foreach ($byCat->posts as $candidate) {
-			$candidates[$candidate->ID] = array('post' => $candidate, 'score' => 0);
-		}
-		wp_reset_postdata();
+	$remaining = $count - count($related);
+	if ($remaining > 0 && !empty($catIds)) {
+		$catIds = array_map('intval', $catIds);
+		$excludeIds = array_merge(array($postId), $related);
+		$catPlaceholders = implode(',', array_fill(0, count($catIds), '%d'));
+		$excludePlaceholders = implode(',', array_fill(0, count($excludeIds), '%d'));
+		$sql = $wpdb->prepare(
+			"SELECT DISTINCT p.ID, p.post_date
+			FROM {$wpdb->term_relationships} tr
+			INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'category'
+			INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_type = 'post' AND p.post_status = 'publish'
+			WHERE tt.term_id IN ($catPlaceholders) AND p.ID NOT IN ($excludePlaceholders)
+			ORDER BY p.post_date DESC
+			LIMIT %d",
+			array_merge($catIds, $excludeIds, array($remaining))
+		);
+		$catMatches = $wpdb->get_col($sql);
+		$related = array_merge($related, array_map('intval', $catMatches));
 	}
 
-	// Sort by tag-overlap score, then by recency.
-	uasort($candidates, function($a, $b) {
-		if ($a['score'] !== $b['score']) {
-			return $b['score'] - $a['score'];
-		}
-		return strcmp($b['post']->post_date, $a['post']->post_date);
-	});
-
-	$related = array();
-	foreach ($candidates as $entry) {
-		$related[] = $entry['post'];
-		if (count($related) >= $count) {
-			break;
-		}
-	}
 	return $related;
 }
 

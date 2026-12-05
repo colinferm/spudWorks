@@ -48,13 +48,9 @@ add_action('switch_theme', 'spudmagLinkFixerUnschedule');
 /**
  * Rewrite plain ?p=ID links to published posts inside the in-flight posts.
  *
- * Two queries regardless of archive size: one for the candidate posts, one to
- * learn which of the IDs they link to are published. Links to targets still
- * unpublished are left for a later run.
- *
- * Writes post_content directly rather than through wp_update_post(), so the
- * fix doesn't spawn revisions, bump modified dates or re-fire save_post
- * handlers for what is a mechanical URL swap.
+ * Two queries regardless of archive size: one for the candidate posts, one
+ * (in spudmagRewritePlainLinks) to learn which of the IDs they link to are
+ * published. Links to targets still unpublished are left for a later run.
  *
  * @return int Number of posts whose content changed.
  */
@@ -70,7 +66,39 @@ function spudmagFixPlainLinks() {
 		$since,
 		'%' . $wpdb->esc_like('?p=') . '%'
 	));
-	if (!$candidates) {
+
+	return spudmagRewritePlainLinks($candidates);
+}
+add_action(SPUDMAG_LINK_FIXER_HOOK, 'spudmagFixPlainLinks');
+
+/**
+ * Fix a post's links the moment it is first scheduled, so the morning run
+ * only has to catch targets that publish later. Rescheduling (future to
+ * future) is left to the cron.
+ */
+function spudmagFixPlainLinksOnSchedule($newStatus, $oldStatus, $post) {
+	if ($newStatus !== 'future' || $oldStatus === 'future' || $post->post_type === 'revision') {
+		return;
+	}
+	spudmagRewritePlainLinks(array($post));
+}
+add_action('transition_post_status', 'spudmagFixPlainLinksOnSchedule', 10, 3);
+
+/**
+ * Swap ?p=ID links to published posts for their permalinks in the given posts.
+ *
+ * Writes post_content directly rather than through wp_update_post(), so the
+ * fix doesn't spawn revisions, bump modified dates or re-fire save_post
+ * handlers for what is a mechanical URL swap. Safe inside
+ * transition_post_status: the row is already saved by the time it fires.
+ *
+ * @param object[] $posts Objects with ID and post_content (rows or WP_Posts).
+ * @return int Number of posts whose content changed.
+ */
+function spudmagRewritePlainLinks($posts) {
+	global $wpdb;
+
+	if (!$posts) {
 		return 0;
 	}
 
@@ -79,8 +107,8 @@ function spudmagFixPlainLinks() {
 	$pattern = '#(?:https?:)?' . $host . '/?\?p=(\d+)(?!\d)#';
 
 	$linkedIds = array();
-	foreach ($candidates as $candidate) {
-		if (preg_match_all($pattern, $candidate->post_content, $matches)) {
+	foreach ($posts as $post) {
+		if (preg_match_all($pattern, $post->post_content, $matches)) {
 			$linkedIds = array_merge($linkedIds, $matches[1]);
 		}
 	}
@@ -100,19 +128,18 @@ function spudmagFixPlainLinks() {
 	$publishedIds = array_flip(array_map('intval', $publishedIds));
 
 	$changed = 0;
-	foreach ($candidates as $candidate) {
+	foreach ($posts as $post) {
 		$content = preg_replace_callback($pattern, function ($match) use ($publishedIds) {
 			return isset($publishedIds[(int) $match[1]]) ? get_permalink((int) $match[1]) : $match[0];
-		}, $candidate->post_content);
-		if ($content === null || $content === $candidate->post_content) {
+		}, $post->post_content);
+		if ($content === null || $content === $post->post_content) {
 			continue;
 		}
 
-		$wpdb->update($wpdb->posts, array('post_content' => $content), array('ID' => $candidate->ID));
-		clean_post_cache($candidate->ID);
+		$wpdb->update($wpdb->posts, array('post_content' => $content), array('ID' => $post->ID));
+		clean_post_cache($post->ID);
 		$changed++;
 	}
 
 	return $changed;
 }
-add_action(SPUDMAG_LINK_FIXER_HOOK, 'spudmagFixPlainLinks');

@@ -168,16 +168,57 @@
 		text-align: center; // centres the caption under the image
 	}
 
-	.alignleft {
-		float: left;
-		max-width: 50%;
-		margin: 0.3rem 1.6rem 1rem 0;
+	// Left/right alignment floats the image so prose wraps beside it. When the
+	// image is wrapped in a link (editorial, or the lightbox's media-file link,
+	// which is inline-block), the LINK must float: an inline-block box traps a
+	// float inside itself, so nothing outside would wrap. Captioned images
+	// carry the class on the figure / .wp-caption wrapper, which floats as-is.
+	// Phones (< $bp-sm) don't float - a half-width image leaves a sliver of
+	// text - so aligned images stack, centred, instead.
+	.alignleft,
+	.alignright,
+	a:has(> img.alignleft),
+	a:has(> img.alignright) {
+		display: block;
+		width: fit-content;
+		max-width: 100%;
+		margin: 1.6rem auto;
 	}
 
-	.alignright {
-		float: right;
-		max-width: 50%;
-		margin: 0.3rem 0 1rem 1.6rem;
+	@include from($bp-sm) {
+		.alignleft,
+		a:has(> img.alignleft) {
+			float: left;
+			max-width: 50%;
+			margin: 0.3rem 1.6rem 1rem 0;
+		}
+
+		.alignright,
+		a:has(> img.alignright) {
+			float: right;
+			max-width: 50%;
+			margin: 0.3rem 0 1rem 1.6rem;
+		}
+	}
+
+	// The floated link / caption wrapper owns size and spacing; the image
+	// inside just fills it.
+	a:has(> img.alignleft),
+	a:has(> img.alignright) {
+		> img {
+			float: none;
+			max-width: 100%;
+			margin: 0;
+		}
+	}
+
+	figure.alignleft,
+	figure.alignright,
+	.wp-caption.alignleft,
+	.wp-caption.alignright {
+		img {
+			margin: 0;
+		}
 	}
 
 	// Contain trailing floats so they don't bleed past the content.

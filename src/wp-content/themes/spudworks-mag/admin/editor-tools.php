@@ -236,12 +236,36 @@ add_action('current_screen', 'spudmagEditorHelpTab');
  * Let the classic editor's Insert/Edit Link search find scheduled and draft
  * posts too, so pre-written content can link ahead to pieces that aren't live
  * yet. Runs on the wp-link-ajax request (admin-ajax, so is_admin() holds).
+ *
+ * Core runs this query with suppress_filters on, which would skip the
+ * posts_orderby filter below; it's switched off here and the query marked so
+ * that filter touches this query only. Sticky posts are ignored too, or the
+ * unsearched list would hoist them above everything regardless of order.
  */
 function spudmagLinkQueryArgs($query) {
 	$query['post_status'] = array('publish', 'future', 'draft');
+	$query['ignore_sticky_posts'] = true;
+	$query['suppress_filters'] = false;
+	$query['spudmag_link_query'] = true;
 	return $query;
 }
 add_filter('wp_link_query_args', 'spudmagLinkQueryArgs');
+
+/**
+ * Sink drafts below published and scheduled posts in the link search, keeping
+ * core's own order (search relevance, else newest first) within each group.
+ */
+function spudmagLinkQueryOrderby($orderby, $query) {
+	global $wpdb;
+
+	if (!$query->get('spudmag_link_query')) {
+		return $orderby;
+	}
+
+	$draftsLast = "{$wpdb->posts}.post_status = 'draft' ASC";
+	return $orderby ? $draftsLast . ', ' . $orderby : $draftsLast;
+}
+add_filter('posts_orderby', 'spudmagLinkQueryOrderby', 10, 2);
 
 /**
  * Label unpublished results with their status and give them a usable URL.

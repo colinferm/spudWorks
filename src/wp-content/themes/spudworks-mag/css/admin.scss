@@ -487,3 +487,17 @@ $todo-prio-high: #d63638;
 		color: $todo-prio-high;
 	}
 }
+// Tag list: the Featured ✓ / ✗ column (admin/term-featured.php).
+.edit-tags-php .column-spudmag_featured {
+	width: 5.5em;
+	text-align: center;
+}
+
+.spudmag-featured {
+	font-size: 1.15em;
+	font-weight: 700;
+	line-height: 1;
+
+	&--yes { color: #00a32a; }
+	&--no { color: #d63638; }
+}

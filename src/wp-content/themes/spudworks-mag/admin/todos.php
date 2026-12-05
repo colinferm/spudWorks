@@ -253,6 +253,7 @@ function spudmagTodoStartingItems() {
 		'Write First Draft #writing',
 		'Select Featured Image #photos',
 		'Copy edit #writing #edit',
+		'Add sub-head #writing #edit',
 		'Select Pullquotes #edit'
 	);
 }

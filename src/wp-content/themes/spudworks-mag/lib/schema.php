@@ -212,6 +212,23 @@ function spudmagSchemaRating($value) {
 }
 
 /**
+ * The itemReviewed node for one review. The @type is a Google-accepted,
+ * editor-chosen one (not bare "Thing"). A nested Product is also validated as
+ * a product snippet, which demands offers/review/aggregateRating on the
+ * Product itself, so it points back at the Review it sits in via @id.
+ */
+function spudmagSchemaReviewedItem($review, $fallbackName, $reviewId) {
+	$item = array(
+		'@type' => $review['type'],
+		'name'  => $review['item'] !== '' ? $review['item'] : $fallbackName
+	);
+	if ($review['type'] === 'Product') {
+		$item['review'] = array('@id' => $reviewId);
+	}
+	return $item;
+}
+
+/**
  * Review nodes for every review after the first on a multi-review post. Each
  * reuses the article's headline/author/publisher so it stands alone as a
  * valid Review of its own item. Unrated reviews are skipped.
@@ -239,10 +256,7 @@ function spudmagSchemaExtraReviews($postId, $anchorUrl, $articleNode) {
 			'publisher'        => $articleNode['publisher'],
 			'inLanguage'       => $articleNode['inLanguage'],
 			'url'              => $anchorUrl,
-			'itemReviewed'     => array(
-				'@type' => $review['type'],
-				'name'  => $review['item'] !== '' ? $review['item'] : get_the_title($postId)
-			)
+			'itemReviewed'     => spudmagSchemaReviewedItem($review, get_the_title($postId), $anchorUrl . '#review-' . ($index + 2))
 		);
 		$node['reviewRating'] = spudmagSchemaRating($review['rating']);
 		$nodes[] = $node;
@@ -320,11 +334,7 @@ function spudmagSchemaArticle($postId, $anchorUrl, $hasImage) {
 		if ($first['rating'] > 0) {
 			$node['reviewRating'] = spudmagSchemaRating($first['rating']);
 		}
-		$node['itemReviewed'] = array(
-			// A Google-accepted itemReviewed @type (editor-chosen), not bare "Thing".
-			'@type' => $first['type'],
-			'name'  => $first['item'] !== '' ? $first['item'] : get_the_title($postId)
-		);
+		$node['itemReviewed'] = spudmagSchemaReviewedItem($first, get_the_title($postId), $anchorUrl . '#article');
 	}
 
 	return $node;
